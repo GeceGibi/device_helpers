@@ -467,6 +467,21 @@ private extension SwiftDeviceHelpers {
     }
 }
 
+// MARK: - Hook Detection Cache
+
+/**
+ * Memoized hook-detection state.
+ *
+ * Hook detection inspects the dyld image list and a fixed set of
+ * filesystem paths; both reflect process state that does not change
+ * during the lifetime of the app. Caching the first result avoids
+ * scanning loaded images on every device-info request.
+ */
+private enum HookDetectionCache {
+    /// Cached value; `nil` until the first detection pass has completed.
+    static var result: Bool?
+}
+
 // MARK: - Security
 
 /**
@@ -607,24 +622,26 @@ private extension SwiftDeviceHelpers{
     }
     
     /**
-     * Checks sandbox integrity without risky file operations
-     * Uses safer methods to detect sandbox violations
-     * 
-     * @return true if sandbox is intact, false if compromised
+     * Checks sandbox integrity using read-only inspection.
+     *
+     * The previous implementation attempted to write a probe file to
+     * `/private/jailbreak.txt` and treated a successful write as a
+     * compromised sandbox. That approach is intentionally removed:
+     *   - A failed write may leave a residual file on jailbroken
+     *     devices because the post-write cleanup runs only on success.
+     *   - The write probe trips heuristic anti-tamper scanners in
+     *     security review pipelines.
+     *
+     * Instead, this method inspects a list of system paths that are
+     * always present on a stock iOS install. On a normal device the
+     * sandbox returns the same attribute set as Apple ships; on a
+     * jailbroken device some of these paths are replaced by symbolic
+     * links pointing into the rootless prefix (e.g. `/var/jb/...`).
+     *
+     * @return true if the sandbox looks intact, false if a symlink
+     * substitution suggests jailbreak-style tampering.
      */
     private func checkSandboxIntegrity() -> Bool {
-        // Try to write to system directory - should fail in normal sandbox
-        let testPath = "/private/jailbreak.txt"
-        do {
-            try "test".write(toFile: testPath, atomically: true, encoding: .utf8)
-            // If write succeeds, sandbox is compromised
-            try? FileManager.default.removeItem(atPath: testPath)
-            return false
-        } catch {
-            // Expected - cannot write outside sandbox
-        }
-        
-        // Check for symbolic link manipulation (jailbreak indicator)
         let restrictedPaths = [
             "/Applications",
             "/Library/Ringtones",
@@ -634,20 +651,20 @@ private extension SwiftDeviceHelpers{
             "/usr/libexec",
             "/usr/share"
         ]
-        
+
         for path in restrictedPaths {
             do {
                 let attributes = try FileManager.default.attributesOfItem(atPath: path)
-                // If we can read attributes of system directories, sandbox might be compromised
                 if attributes[.type] as? FileAttributeType == .typeSymbolicLink {
                     return false
                 }
             } catch {
-                // Expected - cannot access system directories
+                // Expected: a sandboxed app cannot read attributes of
+                // most system directories; treat as benign and skip.
                 continue
             }
         }
-        
+
         return true
     }
     
@@ -745,124 +762,159 @@ private extension SwiftDeviceHelpers{
     }
     
     /**
-     * Checks if hooking frameworks are detected
-     * Detects common hooking frameworks like Frida, SubstrateLoader, Cycript
-     * 
+     * Returns true when a known runtime instrumentation framework
+     * (Frida, MobileSubstrate / Substitute, Cycript) is detected.
+     *
+     * The result is memoized across calls because the underlying
+     * dyld image list and on-disk artifacts are stable for the
+     * lifetime of the process.
+     *
      * @return true if any hooking framework is detected, false otherwise
      */
     func isHookDetected() -> Bool {
-        // Check for Frida
+        if let cached = HookDetectionCache.result {
+            return cached
+        }
+        let detected = detectHookingFrameworks()
+        HookDetectionCache.result = detected
+        return detected
+    }
+
+    /**
+     * Aggregated hook-framework scan invoked once by `isHookDetected()`.
+     * Each individual check is intentionally narrow so that a single
+     * positive signal is sufficient to flag the process.
+     */
+    private func detectHookingFrameworks() -> Bool {
         if isFridaDetected() {
             return true
         }
-        
-        // Check for SubstrateLoader (already checked in jailbreak detection, but double-check)
         if isSubstrateDetected() {
             return true
         }
-        
-        // Check for Cycript
         if isCycriptDetected() {
             return true
         }
-        
-        // Check for other hooking indicators
-        if isHookingIndicatorsPresent() {
+        if hasKnownHookArtifacts() {
             return true
         }
-        
         return false
     }
-    
+
     /**
-     * Checks if Frida is running
-     * Frida is a dynamic instrumentation toolkit
-     * 
+     * Detects Frida via known agent artifacts and loaded dylibs.
+     * Matches only specific Frida module names rather than a generic
+     * "gadget" substring, which previously caused false positives on
+     * non-instrumented devices.
+     *
      * @return true if Frida is detected, false otherwise
      */
     private func isFridaDetected() -> Bool {
-        // Check for Frida libraries in loaded images
+        let fridaSignatures = ["frida-agent", "frida-gadget", "libfrida"]
+
         let imageCount = _dyld_image_count()
         for i in 0..<imageCount {
-            guard let name = _dyld_get_image_name(i) else { continue }
+            guard let name = _dyld_get_image_name(i) else {
+                continue
+            }
             let path = String(cString: name).lowercased()
-            if path.contains("frida") || path.contains("gadget") {
-                return true
+            for signature in fridaSignatures {
+                if path.contains(signature) {
+                    return true
+                }
             }
         }
-        
-        // Check for Frida files
+
         let fridaFiles = [
             "/usr/lib/frida/frida-agent.dylib",
             "/Library/MobileSubstrate/DynamicLibraries/frida.dylib",
             "/usr/lib/libfrida-gadget.dylib"
         ]
-        
+
         return fridaFiles.contains { FileManager.default.fileExists(atPath: $0) }
     }
-    
+
     /**
-     * Checks if SubstrateLoader is present
-     * SubstrateLoader is used by jailbreak tweaks
-     * 
-     * @return true if SubstrateLoader is detected, false otherwise
+     * Detects Cydia Substrate / Substitute loaders by checking the
+     * dyld image list for their well-known module names.
+     *
+     * @return true if Substrate/Substitute is detected, false otherwise
      */
     private func isSubstrateDetected() -> Bool {
+        let signatures = ["mobilesubstrate", "substrateloader", "libsubstitute"]
+
         let imageCount = _dyld_image_count()
         for i in 0..<imageCount {
-            if let name = _dyld_get_image_name(i) {
-                let path = String(cString: name)
-                if path.contains("MobileSubstrate") ||
-                   path.contains("SubstrateLoader") ||
-                   path.contains("substitute") {
+            guard let name = _dyld_get_image_name(i) else {
+                continue
+            }
+            let path = String(cString: name).lowercased()
+            for signature in signatures {
+                if path.contains(signature) {
                     return true
                 }
             }
         }
-        
+
         return false
     }
-    
+
     /**
-     * Checks if Cycript is present
-     * Cycript is a runtime manipulation tool
-     * 
+     * Detects Cycript by checking the dyld image list for its
+     * well-known dylib name.
+     *
      * @return true if Cycript is detected, false otherwise
      */
     private func isCycriptDetected() -> Bool {
-        // Check for Cycript libraries
         let imageCount = _dyld_image_count()
         for i in 0..<imageCount {
-            guard let name = _dyld_get_image_name(i) else { continue }
+            guard let name = _dyld_get_image_name(i) else {
+                continue
+            }
             let path = String(cString: name).lowercased()
             if path.contains("cycript") {
                 return true
             }
         }
-        
+
         return false
     }
-    
+
     /**
-     * Checks for general hooking indicators
-     * Looks for common signs of runtime manipulation
-     * 
-     * @return true if hooking indicators are present, false otherwise
+     * Catch-all scan for known instrumentation artifacts that may not
+     * be covered by the framework-specific checks above.
+     *
+     * Generic substrings such as "hook" or "inject" are intentionally
+     * not included: they appear in many benign Apple frameworks,
+     * analytics SDKs and test helpers, which previously caused this
+     * check to return true on clean, non-jailbroken devices.
+     *
+     * @return true when a specific hooking artifact is mapped into
+     * the process, false otherwise
      */
-    private func isHookingIndicatorsPresent() -> Bool {
-        let suspiciousPatterns = ["hook", "inject", "cycript", "frida", "substrate", "theos"]
-        
-        // Check loaded libraries for suspicious patterns
+    private func hasKnownHookArtifacts() -> Bool {
+        let suspiciousLibraries: [String] = [
+            "frida",
+            "cycript",
+            "mobilesubstrate",
+            "substrateloader",
+            "libsubstitute",
+            "tweakinject"
+        ]
+
         let imageCount = _dyld_image_count()
         for i in 0..<imageCount {
-            guard let name = _dyld_get_image_name(i) else { continue }
+            guard let name = _dyld_get_image_name(i) else {
+                continue
+            }
             let lowerPath = String(cString: name).lowercased()
-            
-            if suspiciousPatterns.contains(where: { lowerPath.contains($0) }) {
-                return true
+            for signature in suspiciousLibraries {
+                if lowerPath.contains(signature) {
+                    return true
+                }
             }
         }
-        
+
         return false
     }
 }

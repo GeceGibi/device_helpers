@@ -1,3 +1,27 @@
+## 1.7.5
+
+### Fixed
+- **Critical: Android `isDeveloperModeEnabled` always false** — the native Android code was sending the JSON key `isDeveloper_mode_enabled`, while the Dart model expects `isDeveloperModeEnabled`. The flag now correctly reflects the device state. This was a residual case of the JSON key naming mismatch class of bugs fixed in 1.7.1.
+- **Android plugin leak**: `coroutineScope` is now cancelled in `onDetachedFromEngine`, and its `Job` is upgraded to a `SupervisorJob` so that a failed coroutine no longer cancels siblings.
+- **Dart null-safety**: `MethodChannelHelpers.getInfo()` no longer force-unwraps the channel response. A `null` payload is wrapped in a `DeviceInfoException` instead of crashing with a `Null check operator used on a null value` runtime error.
+
+### Improved
+- **iOS sandbox check**: `checkSandboxIntegrity` no longer attempts to write a probe file to `/private/jailbreak.txt`. The previous write+cleanup pattern could leave a residual file on jailbroken devices and triggered anti-tamper heuristics in security review pipelines. Detection now relies on read-only attribute inspection of well-known system paths.
+- **Dart**: `requestTrackingAuthorization` now uses a typed `invokeMethod<int>` call instead of relying on the dynamic codec for the status integer.
+- **Code Quality**: Removed unused imports (`android.os.Build`, `android.provider.Settings`, `androidx.annotation.RequiresApi`) and a stray semicolon from `DeviceHelpers.kt`. Replaced one-line `if (...) return X;` early exits in the web implementation with explicit blocks for readability and tooling consistency.
+
+## 1.7.4
+
+### Fixed
+- **Hook Detection False Positives**: `isHookDetected` no longer flags clean, non-rooted/non-jailbroken devices.
+  - Removed overly broad substring matches (`hook`, `inject`, bare `gadget`, `theos`) that matched benign system libraries, analytics SDKs and accessibility frameworks.
+  - Detection now relies on specific module names only: `frida-agent`, `frida-gadget`, `libfrida`, `libsubstrate`, `libsubstitute`, `libxposed`, `libcycript`, `MobileSubstrate`, `SubstrateLoader`, `TweakInject`.
+
+### Improved
+- **Performance**: `isHookDetected` result is now memoized after the first call on both Android and iOS, avoiding repeated `/proc/self/maps` parses and dyld image scans on every device-info request.
+- **Android**: Removed the legacy `Runtime.exec("ps")` call from `isFridaDetected`. Android 8+ blocks process enumeration for non-system apps, so the call wasted a fork+exec on every check and yielded false negatives. Frida is now detected through filesystem artifacts and `/proc/self/maps` only.
+- **Code Quality**: Extracted a shared `mapsContainsAny` helper (Android) and a `detectHookingFrameworks` aggregator (both platforms). Replaced one-line `if (...) return true` early exits with explicit blocks.
+
 ## 1.7.3
 
 ### Fixed

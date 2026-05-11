@@ -36,6 +36,14 @@ class DeviceInfo(private val context: Context) {
     private val packageManager = context.packageManager
 
     /**
+     * Memoized hook-detection result. Underlying scans (filesystem checks
+     * and `/proc/self/maps` parsing) inspect state that does not change
+     * during the process lifetime, so the result is cached after the
+     * first call to avoid repeated work on every device-info request.
+     */
+    private val hookDetectionResult: Boolean by lazy { detectHookingFrameworks() }
+
+    /**
      * Retrieves comprehensive device information
      * Builds a map containing all device and app related information
      * 
@@ -83,7 +91,7 @@ class DeviceInfo(private val context: Context) {
             "isHMOS" to isHMOS(),
             "isTV" to isTV(),
             "isEmulator" to checkEmulator.isEmulator(),
-            "isDeveloper_mode_enabled" to isDeveloperModeEnabled(),
+            "isDeveloperModeEnabled" to isDeveloperModeEnabled(),
             "isRooted" to isRooted(),
             "isDebugMode" to isDebugMode(),
             "isUsbDebuggingEnabled" to isUsbDebuggingEnabled(),
@@ -390,184 +398,183 @@ class DeviceInfo(private val context: Context) {
     }
 
     /**
-     * Checks if hooking frameworks are detected
-     * Detects common hooking frameworks like Xposed, Frida, Substrate
-     * 
+     * Returns true when a known runtime instrumentation framework
+     * (Xposed, Frida, Substrate, Cycript) is detected on the device.
+     * The result is memoized after the first call.
+     *
      * @return true if any hooking framework is detected, false otherwise
      */
     private fun isHookDetected(): Boolean {
-        // Check for Xposed Framework
-        if (isXposedDetected()) return true
-        
-        // Check for Frida
-        if (isFridaDetected()) return true
-        
-        // Check for Substrate
-        if (isSubstrateDetected()) return true
-        
-        // Check for other hooking indicators
-        if (isHookingIndicatorsPresent()) return true
-        
+        return hookDetectionResult
+    }
+
+    /**
+     * Aggregated hook-framework scan invoked once by [hookDetectionResult].
+     * Each individual check is intentionally narrow so that a single
+     * positive signal is sufficient to flag the process.
+     */
+    private fun detectHookingFrameworks(): Boolean {
+        if (isXposedDetected()) {
+            return true
+        }
+        if (isFridaDetected()) {
+            return true
+        }
+        if (isSubstrateDetected()) {
+            return true
+        }
+        if (hasKnownHookArtifacts()) {
+            return true
+        }
         return false
     }
 
     /**
-     * Checks if Xposed Framework is installed
-     * Xposed is a popular hooking framework for Android
-     * 
-     * @return true if Xposed is detected, false otherwise
+     * Detects Xposed and its forks (EdXposed, LSPosed) via class
+     * presence, on-disk artifacts and system properties.
+     *
+     * @return true if Xposed-family framework is detected, false otherwise
      */
     private fun isXposedDetected(): Boolean {
-        // Check for Xposed classes
         val xposedClasses = arrayOf(
             "de.robv.android.xposed.XposedBridge",
             "de.robv.android.xposed.XposedHelpers",
             "de.robv.android.xposed.XposedInit"
         )
-        
+
         for (className in xposedClasses) {
             try {
                 Class.forName(className)
                 return true
             } catch (e: ClassNotFoundException) {
-                // Continue checking
+                // Class not present on this runtime; continue with next signature.
             }
         }
-        
-        // Check for Xposed files
+
         val xposedFiles = arrayOf(
             "/system/framework/XposedBridge.jar",
             "/data/data/de.robv.android.xposed.installer",
             "/system/bin/app_process32_xposed",
             "/system/bin/app_process64_xposed"
         )
-        
+
         for (filePath in xposedFiles) {
-            if (File(filePath).exists()) return true
+            if (File(filePath).exists()) {
+                return true
+            }
         }
-        
-        // Check for Xposed system properties
+
         val xposedProps = arrayOf(
             "ro.xposed.version",
             "xposed.prop"
         )
-        
+
         for (prop in xposedProps) {
-            if (!TextUtils.isEmpty(SystemProperties.get(prop))) return true
+            if (!TextUtils.isEmpty(SystemProperties.get(prop))) {
+                return true
+            }
         }
-        
+
         return false
     }
 
     /**
-     * Checks if Frida is running
-     * Frida is a dynamic instrumentation toolkit
-     * 
+     * Detects Frida via known agent artifacts and loaded modules.
+     *
+     * The legacy `ps` invocation has been intentionally removed: on
+     * Android 8+ non-system apps cannot enumerate other processes,
+     * which yields false negatives while still paying the cost of a
+     * fork+exec on every check.
+     *
      * @return true if Frida is detected, false otherwise
      */
     private fun isFridaDetected(): Boolean {
-        // Check for Frida server process
-        try {
-            val process = Runtime.getRuntime().exec("ps")
-            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    if (line?.lowercase()?.contains("frida") == true) {
-                        return true
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            // Ignore
-        }
-        
-        // Check for Frida libraries
         val fridaFiles = arrayOf(
             "/data/local/tmp/frida-server",
             "/data/local/tmp/re.frida.server",
             "/sdcard/frida-server"
         )
-        
+
         for (filePath in fridaFiles) {
-            if (File(filePath).exists()) return true
-        }
-        
-        // Check for Frida in loaded libraries
-        try {
-            val mapsFile = File("/proc/self/maps")
-            if (mapsFile.exists()) {
-                // Use buffered reader for large files instead of readText()
-                mapsFile.bufferedReader().use { reader ->
-                    reader.lineSequence().forEach { line ->
-                        if (line.contains("frida", ignoreCase = true) || 
-                            line.contains("gadget", ignoreCase = true)) {
-                            return true
-                        }
-                    }
-                }
+            if (File(filePath).exists()) {
+                return true
             }
-        } catch (e: Exception) {
-            // Ignore
         }
-        
-        return false
+
+        val fridaSignatures = listOf(
+            "frida-agent",
+            "frida-gadget",
+            "libfrida",
+            "re.frida"
+        )
+
+        return mapsContainsAny(fridaSignatures)
     }
 
     /**
-     * Checks if Substrate is installed
-     * Substrate is a hooking framework (less common)
-     * 
-     * @return true if Substrate is detected, false otherwise
+     * Detects Cydia Substrate / Substitute by checking for known
+     * artifacts on disk and in the process memory map.
+     *
+     * @return true if Substrate/Substitute is detected, false otherwise
      */
     private fun isSubstrateDetected(): Boolean {
         val substrateFiles = arrayOf(
             "/data/lib/substrate",
             "/data/lib/substrate.so"
         )
-        
+
         for (filePath in substrateFiles) {
-            if (File(filePath).exists()) return true
+            if (File(filePath).exists()) {
+                return true
+            }
         }
-        
-        return false
+
+        return mapsContainsAny(listOf("libsubstrate", "libsubstitute"))
     }
 
     /**
-     * Checks for general hooking indicators
-     * Looks for common signs of runtime manipulation
-     * 
-     * @return true if hooking indicators are present, false otherwise
+     * Scans `/proc/self/maps` for module names that uniquely identify
+     * known instrumentation frameworks. Generic substrings such as
+     * "hook" or "inject" are intentionally avoided: they appear in
+     * many benign system and third-party libraries (e.g. accessibility,
+     * analytics, testing) and produce false positives on stock devices.
+     *
+     * @return true when a specific hooking artifact is mapped into the
+     * current process, false otherwise
      */
-    private fun isHookingIndicatorsPresent(): Boolean {
-        // Check for suspicious libraries in /proc/self/maps
-        try {
-            val mapsFile = File("/proc/self/maps")
-            if (mapsFile.exists()) {
-                val suspiciousPatterns = arrayOf(
-                    "substrate",
-                    "xposed",
-                    "frida",
-                    "cycript",
-                    "hook",
-                    "inject"
-                )
-                
-                // Use buffered reader for large files
-                mapsFile.bufferedReader().use { reader ->
-                    reader.lineSequence().forEach { line ->
-                        val lineLower = line.lowercase()
-                        for (pattern in suspiciousPatterns) {
-                            if (lineLower.contains(pattern)) {
-                                return true
-                            }
-                        }
-                    }
+    private fun hasKnownHookArtifacts(): Boolean {
+        val signatures = listOf(
+            "libsubstrate",
+            "libsubstitute",
+            "libxposed",
+            "libcycript",
+            "frida-agent",
+            "frida-gadget",
+            "libfrida"
+        )
+        return mapsContainsAny(signatures)
+    }
+
+    /**
+     * Reads `/proc/self/maps` line by line and returns true when any
+     * line contains any of the provided case-insensitive signatures.
+     * Returns false if the file cannot be read for any reason.
+     */
+    private fun mapsContainsAny(signatures: List<String>): Boolean {
+        val mapsFile = File("/proc/self/maps")
+        if (!mapsFile.exists()) {
+            return false
+        }
+
+        return try {
+            mapsFile.bufferedReader().use { reader ->
+                reader.lineSequence().any { line ->
+                    val lower = line.lowercase()
+                    signatures.any { sig -> lower.contains(sig) }
                 }
             }
         } catch (e: Exception) {
-            // Ignore
+            false
         }
-        
-        return false
     }
 }

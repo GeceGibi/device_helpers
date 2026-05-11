@@ -1,9 +1,6 @@
 package gece.dev.helpers
 
 import android.content.Context
-import android.os.Build
-import android.provider.Settings;
-import androidx.annotation.RequiresApi
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -13,6 +10,8 @@ import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 
@@ -46,8 +45,13 @@ class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
     /** Activity routing for settings navigation */
     private var routing: Routing? = null
     
-    /** Coroutine scope for async operations */
-    private val coroutineScope = CoroutineScope(Dispatchers.Main)
+    /**
+     * Coroutine scope for async operations.
+     * Uses a [SupervisorJob] so that a failure in one launched coroutine does
+     * not cancel siblings, and is cancelled on [onDetachedFromEngine] to
+     * avoid leaking work after the plugin tear-down.
+     */
+    private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /**
      * Called when the plugin is attached to the Flutter engine
@@ -66,11 +70,13 @@ class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
     }
 
     /**
-     * Called when the plugin is detached from the Flutter engine
-     * Cleans up the method channel handler
+     * Called when the plugin is detached from the Flutter engine.
+     * Cleans up the method channel handler and cancels any in-flight
+     * coroutines launched on [coroutineScope] to prevent leaks.
      */
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        coroutineScope.cancel()
     }
 
     /**

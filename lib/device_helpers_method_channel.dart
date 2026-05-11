@@ -12,12 +12,21 @@ class MethodChannelHelpers extends FlutterHelpersPlatform {
   final channel = const MethodChannel('gece.dev/helpers');
 
   /// Gets device information from the native platform.
+  ///
+  /// Throws [DeviceInfoException] when the native side returns a
+  /// [PlatformException] or a `null` payload.
   @override
   Future<DeviceInfo> getInfo() async {
     try {
       final data = await channel.invokeMapMethod<String, dynamic>('getInfo');
 
-      return DeviceInfo.fromJson(data!);
+      if (data == null) {
+        throw DeviceInfoException(
+          'Device info channel returned no data.',
+        );
+      }
+
+      return DeviceInfo.fromJson(data);
     } on PlatformException catch (e) {
       throw DeviceInfoException(
         e.message ?? 'An error occurred while getting device info.',
@@ -32,9 +41,17 @@ class MethodChannelHelpers extends FlutterHelpersPlatform {
   }
 
   /// Requests tracking authorization from the native platform.
+  ///
+  /// The native side returns an `int` matching the iOS
+  /// `ATTrackingManager.AuthorizationStatus` raw value, or the
+  /// extension value `4` (`notSupported`) on platforms without ATT.
   @override
   Future<TrackingRequestStatus> requestTrackingAuthorization() async {
-    switch (await channel.invokeMethod('requestTrackingAuthorization')) {
+    final status = await channel.invokeMethod<int>(
+      'requestTrackingAuthorization',
+    );
+
+    switch (status) {
       case 1:
         return TrackingRequestStatus.restricted;
       case 2:
@@ -43,7 +60,6 @@ class MethodChannelHelpers extends FlutterHelpersPlatform {
         return TrackingRequestStatus.authorized;
       case 4:
         return TrackingRequestStatus.notSupported;
-
       case 0:
       default:
         return TrackingRequestStatus.notDetermined;
