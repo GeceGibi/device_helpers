@@ -1,6 +1,10 @@
 import AppTrackingTransparency
 import AdSupport
+#if canImport(FlutterFramework)
+import FlutterFramework
+#elseif canImport(Flutter)
 import Flutter
+#endif
 import UIKit
 import UserNotifications
 import Foundation
@@ -132,6 +136,7 @@ private enum TrackingStatus: Int {
  * - Jailbreak detection
  * - Emulator detection
  */
+@objc(DeviceHelpers)
 public class SwiftDeviceHelpers: NSObject, FlutterPlugin {
     
     // MARK: - Properties

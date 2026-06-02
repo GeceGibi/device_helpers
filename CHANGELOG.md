@@ -1,3 +1,17 @@
+## 1.7.7
+
+### Added
+- **iOS Swift Package Manager**: `ios/device_helpers/Package.swift` with `FlutterFramework` dependency for Flutter 3.41+.
+- Dual `Flutter` / `FlutterFramework` imports in `SwiftDeviceHelpers.swift` for CocoaPods and SPM builds.
+
+### Changed
+- iOS minimum deployment target aligned to **13.0** (podspec and SPM).
+- `pubspec.yaml` requires `flutter: ">=3.41.0"`.
+- CocoaPods podspec sources point at `device_helpers/Sources/device_helpers/`.
+
+### Removed
+- Legacy `ios/Classes` and `ios/Resources` layout (Swift-only plugin registration via `@objc(DeviceHelpers)`).
+
 ## 1.7.5
 
 ### Fixed
