@@ -1,6 +1,6 @@
 name: device_helpers
 description: A Flutter plugin for device information and utilities.
-version: 1.8.0+29
+version: 2.0.0+30
 homepage: https://github.com/GeceGibi/device_helpers
 repository: https://github.com/GeceGibi/device_helpers
 issue_tracker: https://github.com/GeceGibi/device_helpers/issues
