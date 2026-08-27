@@ -36,10 +36,10 @@ abstract class DeviceInfo with _$DeviceInfo {
     /// Operating system name
     @Default('') String os,
 
-    /// Operating system version
+    /// Operating system version (for example `16` or `18.4`)
     @Default('') String osVersion,
 
-    /// SDK version
+    /// Platform SDK / API level (Android API int; iOS version string)
     @Default('') String sdkVersion,
 
     /// True if running in emulator
@@ -87,13 +87,16 @@ abstract class DeviceInfo with _$DeviceInfo {
       _$DeviceInfoFromJson(json);
 }
 
-/// Exception when device info cannot be retrieved
+/// Exception thrown when a device helpers platform call fails.
 class DeviceInfoException implements Exception {
-  /// Creates exception with cause
-  DeviceInfoException(this.cause);
+  /// Creates an exception describing [cause].
+  const DeviceInfoException(this.cause);
 
-  /// Error cause
-  String cause;
+  /// Human-readable failure reason.
+  final String cause;
+
+  @override
+  String toString() => 'DeviceInfoException: $cause';
 }
 
 /// Tracking authorization status
@@ -111,5 +114,5 @@ enum TrackingRequestStatus {
   authorized,
 
   /// Tracking not supported
-  notSupported
+  notSupported,
 }

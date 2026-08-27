@@ -17,111 +17,58 @@ import kotlinx.coroutines.launch
 
 /**
  * DeviceHelpers - Flutter plugin for device information and utilities
- * 
+ *
  * Main plugin class that handles method calls from Flutter side and coordinates
  * between different device information providers and utilities.
- * 
- * Features:
- * - Device information retrieval
- * - IDFA (Advertising ID) management
- * - App settings navigation
- * - Badge management
- * - Tracking authorization
  */
 class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
 
-    /** Method channel for Flutter communication */
     private lateinit var channel: MethodChannel
-    
-    /** IDFA manager for advertising ID operations */
     private lateinit var idfa: Idfa
-    
-    /** Device information provider */
     private lateinit var device: DeviceInfo
-    
-    /** Application context */
     private lateinit var context: Context
-    
-    /** Activity routing for settings navigation */
     private var routing: Routing? = null
-    
-    /**
-     * Coroutine scope for async operations.
-     * Uses a [SupervisorJob] so that a failure in one launched coroutine does
-     * not cancel siblings, and is cancelled on [onDetachedFromEngine] to
-     * avoid leaking work after the plugin tear-down.
-     */
-    private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /**
-     * Called when the plugin is attached to the Flutter engine
-     * Initializes all required components and sets up the method channel
+     * Recreated on each [onAttachedToEngine] so hot restart / engine reuse
+     * cannot reuse a cancelled scope.
      */
+    private var coroutineScope =
+        CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        coroutineScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
         context = flutterPluginBinding.applicationContext
-
-        // Initialize device information and IDFA managers
         idfa = Idfa(context)
         device = DeviceInfo(context)
-
-        // Set up method channel for Flutter communication
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "gece.dev/helpers")
         channel.setMethodCallHandler(this)
     }
 
-    /**
-     * Called when the plugin is detached from the Flutter engine.
-     * Cleans up the method channel handler and cancels any in-flight
-     * coroutines launched on [coroutineScope] to prevent leaks.
-     */
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
         coroutineScope.cancel()
     }
 
-    /**
-     * Called when the plugin is attached to an activity
-     * Initializes routing for settings navigation
-     */
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         routing = Routing(binding.activity)
     }
 
-    /**
-     * Called when the activity is detached for configuration changes
-     * Cleans up routing reference
-     */
     override fun onDetachedFromActivityForConfigChanges() {
         routing = null
     }
 
-    /**
-     * Called when the plugin is reattached to an activity after configuration changes
-     * Reinitializes routing for settings navigation
-     */
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         routing = Routing(binding.activity)
     }
 
-    /**
-     * Called when the activity is permanently detached
-     * Cleans up routing reference
-     */
     override fun onDetachedFromActivity() {
         routing = null
     }
 
-    /**
-     * Handles method calls from Flutter side
-     * Routes different method calls to appropriate handlers
-     * 
-     * @param call The method call from Flutter
-     * @param result The result callback to send response back to Flutter
-     */
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "getIdfa" -> {
-                // Get advertising ID asynchronously
                 coroutineScope.launch {
                     idfa.getId(result)
                 }
@@ -131,28 +78,16 @@ class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
             "appSettings" -> openAppSettings(result)
             "appNotificationSettings" -> openAppNotificationSettings(result)
             "updateBadgeRequest" -> result.success(false)
-            "badgeUpdate" -> updateBadge(call.arguments as? Int ?: 0)
+            "badgeUpdate" -> updateBadge(call.arguments as? Int ?: 0, result)
             "getInfo" -> device.info(result)
             else -> result.notImplemented()
         }
     }
 
-    /**
-     * Handles tracking authorization request
-     * Currently returns a default value (4) as Android doesn't have native tracking authorization
-     * 
-     * @param result Flutter result callback
-     */
     private fun requestTrackingAuthorization(result: Result) {
         result.success(4)
     }
 
-    /**
-     * Opens the app settings page
-     * Uses routing to navigate to app settings if activity is available
-     * 
-     * @param result Flutter result callback
-     */
     private fun openAppSettings(result: Result) {
         try {
             routing?.openAppSettings(result) ?: result.error(
@@ -169,12 +104,6 @@ class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
         }
     }
 
-    /**
-     * Opens the app notification settings page
-     * Uses routing to navigate to notification settings if activity is available
-     * 
-     * @param result Flutter result callback
-     */
     private fun openAppNotificationSettings(result: Result) {
         try {
             routing?.openAppNotificationSettings(result) ?: result.error(
@@ -191,23 +120,17 @@ class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
         }
     }
 
-    /**
-     * Updates the app badge count
-     * Currently a placeholder for badge functionality
-     * Badge support requires ShortcutBadger library
-     * 
-     * @param count The badge count to set
-     */
-    private fun updateBadge(count: Int) {
-        try {
-            // Validate badge count
-            if (count < 0) {
-                return
-            }
-            // ShortcutBadger.applyCount(context, count)
-            // Badge functionality can be implemented here with ShortcutBadger library
-        } catch (e: Exception) {
-            // Silent fail - badge update is not critical
+    private fun updateBadge(count: Int, result: Result) {
+        if (count < 0) {
+            result.error(
+                "INVALID_ARGUMENT",
+                "Badge count must be non-negative",
+                null
+            )
+            return
         }
+        // Android has no first-party launcher badge API. Complete the
+        // Dart Future so callers do not hang waiting for a reply.
+        result.success(null)
     }
 }

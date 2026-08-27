@@ -21,7 +21,7 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  device_helpers: ^1.6.0
+  device_helpers: ^1.8.0
 ```
 
 Then run:
@@ -30,19 +30,15 @@ Then run:
 flutter pub get
 ```
 
-## What's New in 1.6.0
+## What's New in 1.8.0
 
-- 🔒 **Enhanced Security**: Comprehensive security checks following OWASP Mobile Top 10 2024-2025 standards
-  - Debug mode detection (build configuration check)
-  - USB debugging detection (ADB and development settings)
-  - Debugger attachment detection (runtime debugger check)
-  - Hook framework detection (Xposed, Frida, Substrate, Cycript)
-  - Optimized /proc/self/maps scanning for better performance
-- 🌐 **Web Support**: Full web platform implementation with browser and OS detection using `package:web`
-- ✅ **Improved Detection**: More reliable GMS/HMS detection with package verification
-- 🚀 **Modern APIs**: Migrated to `package:web` (v1.1.0+) for better web support
-- 🔧 **Better Error Handling**: Resource leak fixes, improved exception handling
-- ⚡ **Performance**: Optimized file reading for large proc files, buffered I/O operations
+- Fixed Android `badgeUpdate` never completing the Dart `Future`
+- Fixed Android `osVersion` / `sdkVersion` being swapped
+- Fixed GMS/HMS detection on Android 11+ (package visibility queries)
+- Java 17, `minSdk` 24, AGP 9 / built-in Kotlin (Flutter 3.47)
+- iOS badges use `setBadgeCount`; debug mode no longer flags every simulator
+- Platform exceptions are wrapped in `DeviceInfoException`
+- See [CHANGELOG.md](CHANGELOG.md) for the full list
 
 ## Quick Start
 
@@ -91,29 +87,17 @@ For IDFA functionality, add the following to your `ios/Runner/Info.plist`:
 
 ### Android Configuration
 
-#### Huawei Support (Optional)
+#### Advertising ID (optional)
 
-To support Huawei Mobile Services, add the HMS repository to your `android/build.gradle`:
+`getIdfa()` on Android uses the Google advertising ID. If your app calls it, add this to the host `AndroidManifest.xml` and declare advertising ID usage in Play Console:
 
-```gradle
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-        // Add HMS repository
-        maven { url 'https://developer.huawei.com/repo/' }
-    }
-}
-
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-        // Add HMS repository
-        maven { url 'https://developer.huawei.com/repo/' }
-    }
-}
+```xml
+<uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
 ```
+
+#### Huawei Mobile Services (optional)
+
+HMS is detected and used via reflection. The plugin does not ship the Huawei SDK. Add the HMS repository and `hwid` dependency in the **host app** only if you need HMS advertising IDs on HarmonyOS devices.
 
 ## API Reference
 
@@ -135,8 +119,8 @@ Returns comprehensive device information including:
 - `appBuild` - App build number
 - `appName` - App display name
 - `os` - Operating system name
-- `osVersion` - Operating system version
-- `sdkVersion` - SDK version
+- `osVersion` - Operating system version (`Build.VERSION.RELEASE` on Android)
+- `sdkVersion` - Platform SDK / API level (Android API int; iOS version string)
 - `isEmulator` - Whether running in emulator
 - `isTablet` - Whether device is a tablet
 - `isMIUI` - Whether device has MIUI (Xiaomi)

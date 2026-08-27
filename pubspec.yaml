@@ -1,29 +1,36 @@
 name: device_helpers
 description: A Flutter plugin for device information and utilities.
-version: 1.7.7+28
+version: 1.8.0+29
+homepage: https://github.com/GeceGibi/device_helpers
+repository: https://github.com/GeceGibi/device_helpers
+issue_tracker: https://github.com/GeceGibi/device_helpers/issues
+topics:
+  - device
+  - plugin
+  - utilities
+  - security
 
 environment:
-  sdk: ^3.11.0
-  flutter: ">=3.41.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
-
   flutter:
     sdk: flutter
-
   flutter_web_plugins:
     sdk: flutter
-
-  plugin_platform_interface: ^2.1.8
   freezed_annotation: ^3.1.0
-  json_annotation: ^4.9.0
+  json_annotation: ^4.12.0
+  plugin_platform_interface: ^2.1.8
   web: ^1.1.1
 
 dev_dependencies:
-  build_runner: ^2.15.0
-  freezed: ^3.2.5
-  json_serializable: ^6.13.2
-  very_good_analysis: ^10.2.0
+  build_runner: ^2.16.0
+  flutter_test:
+    sdk: flutter
+  freezed: ^4.0.0
+  json_serializable: ^6.14.1
+  very_good_analysis: ^10.3.0
 
 flutter:
   plugin:
@@ -34,7 +41,5 @@ flutter:
       ios:
         pluginClass: DeviceHelpers
       web:
-        pluginClass: DeviceHelpers
+        pluginClass: DeviceHelpersWeb
         fileName: device_helpers_web.dart
-
-

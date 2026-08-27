@@ -3,41 +3,33 @@ import 'package:device_helpers/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// An implementation of [DeviceHelpersPlatform] that uses method channels.
+/// An implementation of [FlutterHelpersPlatform] that uses method channels.
 class MethodChannelHelpers extends FlutterHelpersPlatform {
   /// The method channel used to interact with the native platform.
-  ///
-  /// This channel is used to communicate with the native Android and iOS implementations.
   @visibleForTesting
-  final channel = const MethodChannel('gece.dev/helpers');
+  final methodChannel = const MethodChannel('gece.dev/helpers');
 
   /// Gets device information from the native platform.
   ///
   /// Throws [DeviceInfoException] when the native side returns a
-  /// [PlatformException] or a `null` payload.
+  /// [PlatformException], [MissingPluginException], or a `null` payload.
   @override
   Future<DeviceInfo> getInfo() async {
-    try {
-      final data = await channel.invokeMapMethod<String, dynamic>('getInfo');
+    final data = await _invokeMap('getInfo');
 
-      if (data == null) {
-        throw DeviceInfoException(
-          'Device info channel returned no data.',
-        );
-      }
-
-      return DeviceInfo.fromJson(data);
-    } on PlatformException catch (e) {
-      throw DeviceInfoException(
-        e.message ?? 'An error occurred while getting device info.',
+    if (data == null) {
+      throw const DeviceInfoException(
+        'Device info channel returned no data.',
       );
     }
+
+    return DeviceInfo.fromJson(data);
   }
 
   /// Gets the IDFA from the native platform.
   @override
   Future<String?> getIdfa() {
-    return channel.invokeMethod<String>('getIdfa');
+    return _invoke<String>('getIdfa');
   }
 
   /// Requests tracking authorization from the native platform.
@@ -47,9 +39,7 @@ class MethodChannelHelpers extends FlutterHelpersPlatform {
   /// extension value `4` (`notSupported`) on platforms without ATT.
   @override
   Future<TrackingRequestStatus> requestTrackingAuthorization() async {
-    final status = await channel.invokeMethod<int>(
-      'requestTrackingAuthorization',
-    );
+    final status = await _invoke<int>('requestTrackingAuthorization');
 
     switch (status) {
       case 1:
@@ -69,28 +59,53 @@ class MethodChannelHelpers extends FlutterHelpersPlatform {
   /// Updates the app badge count on the native platform.
   @override
   Future<void> badgeUpdate(int value) async {
-    await channel.invokeMethod('badgeUpdate', value);
+    await _invoke<void>('badgeUpdate', value);
   }
 
   /// Requests permission to update badge count on the native platform.
   @override
   Future<bool> badgeUpdateRequest() async {
-    final status = await channel.invokeMethod<bool>(
-      'updateBadgeRequest',
-    );
-
+    final status = await _invoke<bool>('updateBadgeRequest');
     return status ?? false;
   }
 
   /// Opens the app notification settings on the native platform.
   @override
   Future<void> openAppNotificationSettings() async {
-    await channel.invokeMethod('appNotificationSettings');
+    await _invoke<void>('appNotificationSettings');
   }
 
   /// Opens the app settings on the native platform.
   @override
   Future<void> openAppSettings() async {
-    await channel.invokeMethod('appSettings');
+    await _invoke<void>('appSettings');
+  }
+
+  Future<T?> _invoke<T>(String method, [dynamic arguments]) async {
+    try {
+      return await methodChannel.invokeMethod<T>(method, arguments);
+    } on PlatformException catch (e) {
+      throw DeviceInfoException(
+        e.message ?? 'Platform error while calling $method.',
+      );
+    } on MissingPluginException catch (e) {
+      throw DeviceInfoException(
+        e.message ?? 'Plugin is not available for $method.',
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>?> _invokeMap(String method) async {
+    try {
+      return await methodChannel.invokeMapMethod<String, dynamic>(method);
+    } on PlatformException catch (e) {
+      throw DeviceInfoException(
+        e.message ?? 'Platform error while calling $method.',
+      );
+    } on MissingPluginException catch (e) {
+      throw DeviceInfoException(
+        e.message ?? 'Plugin is not available for $method.',
+      );
+    }
   }
 }

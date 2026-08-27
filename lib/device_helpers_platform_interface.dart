@@ -4,7 +4,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 /// Platform interface for device helpers functionality.
 abstract class FlutterHelpersPlatform extends PlatformInterface {
-  /// Constructs a HelpersPlatform.
+  /// Constructs a [FlutterHelpersPlatform].
   FlutterHelpersPlatform() : super(token: _token);
 
   /// Token used to verify platform implementations.
@@ -13,16 +13,16 @@ abstract class FlutterHelpersPlatform extends PlatformInterface {
   /// The current platform implementation instance.
   static FlutterHelpersPlatform _instance = MethodChannelHelpers();
 
-  /// The default instance of [HelpersPlatform] to use.
+  /// The default instance of [FlutterHelpersPlatform] to use.
   ///
   /// Defaults to [MethodChannelHelpers].
   static FlutterHelpersPlatform get instance => _instance;
 
   /// Platform-specific implementations should set this with their own
-  /// platform-specific class that extends [HelpersPlatform] when
+  /// platform-specific class that extends [FlutterHelpersPlatform] when
   /// they register themselves.
   static set instance(FlutterHelpersPlatform instance) {
-    PlatformInterface.verifyToken(instance, _token);
+    PlatformInterface.verify(instance, _token);
     _instance = instance;
   }
 

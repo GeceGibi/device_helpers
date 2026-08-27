@@ -1,3 +1,28 @@
+## 1.8.0
+
+### Fixed
+- **Android `badgeUpdate` hung forever** — the method channel reply was never sent, so the Dart `Future` never completed.
+- **Android plugin reuse** — `coroutineScope` is recreated in `onAttachedToEngine`. Cancelling it on detach previously left `getIdfa` unable to run after hot restart.
+- **Android `osVersion` / `sdkVersion`** — values were swapped. `osVersion` is now `Build.VERSION.RELEASE` and `sdkVersion` is the API level.
+- **Android GMS/HMS false negatives on API 30+** — added `<queries>` package visibility for Play services and HMS.
+- **Dart** — `getIdfa`, badge, and settings calls now wrap `PlatformException` / `MissingPluginException` in `DeviceInfoException` instead of leaking codec errors.
+- **iOS badge** — `updateBadge` no longer depends on an in-memory flag that reset to `false` after process restart. Authorization is read from `UNUserNotificationCenter` settings.
+- **iOS debug mode** — simulators and missing App Store receipts are no longer treated as debug. Aligns with the Android 1.7.0 behavior.
+- **LICENSE** — replaced the placeholder text with the MIT license referenced by the README and podspec.
+
+### Changed
+- Android Gradle: Java 17, `minSdk` 24, AGP 9.1 / Gradle 9.3, built-in Kotlin (Flutter 3.47).
+- Updates the minimum supported SDK version to Flutter 3.47 / Dart 3.13.
+- Removed hard Huawei `hwid` and `play-services-base` compile dependencies. HMS advertising IDs still work via reflection when the host app ships HMS.
+- iOS badge updates use `UNUserNotificationCenter.setBadgeCount` on iOS 16+.
+- iOS jailbreak detection no longer probes `cydia://` / `sileo://` URL schemes (App Store `LSApplicationQueriesSchemes` risk).
+- Web implementation class renamed to `DeviceHelpersWeb` (Flutter plugin template).
+- `PlatformInterface.verifyToken` replaced with `PlatformInterface.verify`.
+- Privacy manifest declares Device ID collection and file-timestamp access used by sandbox checks.
+
+### Added
+- Unit tests for models, method channel mapping, and the public `DeviceHelpers` facade.
+
 ## 1.7.7
 
 ### Added

@@ -31,9 +31,12 @@ class DeviceInfo(private val context: Context) {
 
     /** Emulator detection utility */
     private val checkEmulator = CheckEmulator()
-    
+
     /** Package manager for app information */
     private val packageManager = context.packageManager
+
+    /** RootBeer is process-local; reuse across [getInfo] calls. */
+    private val rootBeer by lazy { RootBeer(context) }
 
     /**
      * Memoized hook-detection result. Underlying scans (filesystem checks
@@ -54,7 +57,11 @@ class DeviceInfo(private val context: Context) {
             val deviceInfo = buildDeviceInfo()
             result.success(deviceInfo)
         } catch (error: Exception) {
-            result.error("DEVICE_INFO", "Cannot get device info", error)
+            result.error(
+                "DEVICE_INFO",
+                "Cannot get device info: ${error.message}",
+                error.stackTraceToString()
+            )
         }
     }
 
@@ -66,11 +73,7 @@ class DeviceInfo(private val context: Context) {
      */
     private fun buildDeviceInfo(): Map<String, Any?> {
         val appInfo = context.applicationInfo
-        val packageInfo = try {
-            packageManager.getPackageInfo(context.packageName, 0)
-        } catch (e: Exception) {
-            null
-        }
+        val packageInfo = packageInfoOrNull(context.packageName)
 
         return mapOf(
             "appVersion" to (packageInfo?.versionName ?: ""),
@@ -79,8 +82,8 @@ class DeviceInfo(private val context: Context) {
             "appBundle" to context.packageName,
             "uuid" to getDeviceId(),
             "os" to "android",
-            "osVersion" to Build.VERSION.SDK_INT.toString(),
-            "sdkVersion" to Build.VERSION.RELEASE,
+            "osVersion" to Build.VERSION.RELEASE,
+            "sdkVersion" to Build.VERSION.SDK_INT.toString(),
             "manufacturer" to Build.MANUFACTURER,
             "brand" to Build.BRAND,
             "model" to Build.MODEL,
@@ -149,8 +152,6 @@ class DeviceInfo(private val context: Context) {
      * @return true if device is rooted, false otherwise
      */
     private fun isRooted(): Boolean {
-        // Use RootBeer library for primary detection
-        val rootBeer = RootBeer(context)
         if (rootBeer.isRooted) return true
 
         // Check build tags for test-keys (indicates custom ROM)
@@ -173,13 +174,16 @@ class DeviceInfo(private val context: Context) {
             if (File(path).exists()) return true
         }
 
-        // Try to execute 'su' command to check if it's available
+        var process: Process? = null
         try {
-            val process = Runtime.getRuntime().exec(arrayOf("/system/xbin/which", "su"))
+            process = Runtime.getRuntime().exec(arrayOf("/system/xbin/which", "su"))
             BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                 if (reader.readLine() != null) return true
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        } finally {
+            process?.destroy()
+        }
 
         return false
     }
@@ -263,13 +267,9 @@ class DeviceInfo(private val context: Context) {
         
         // Method 2: Fallback to package check (less accurate but works without API)
         return try {
-            val packageInfo = packageManager.getPackageInfo("com.google.android.gms", 0)
+            val packageInfo = packageInfoOrNull("com.google.android.gms") ?: return false
             val appInfo = packageInfo.applicationInfo
-            // If package exists and is enabled, consider it available
-            // If appInfo is null but package exists, assume it's available
             appInfo?.enabled ?: true
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
         } catch (e: Exception) {
             false
         }
@@ -304,10 +304,9 @@ class DeviceInfo(private val context: Context) {
         
         // Method 2: Fallback to package check (less accurate but works without API)
         return try {
-            val packageInfo = packageManager.getPackageInfo("com.huawei.hms", 0)
-            // If package exists and is enabled, consider it available
+            val packageInfo = packageInfoOrNull("com.huawei.hms") ?: return false
             packageInfo.applicationInfo?.enabled == true
-        } catch (e: PackageManager.NameNotFoundException) {
+        } catch (e: Exception) {
             false
         }
     }
@@ -337,6 +336,22 @@ class DeviceInfo(private val context: Context) {
         } else {
             @Suppress("DEPRECATION") info.versionCode.toString()
         }
+
+    @Suppress("DEPRECATION")
+    private fun packageInfoOrNull(packageName: String): PackageInfo? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                packageManager.getPackageInfo(packageName, 0)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /**
      * Checks if the app is running in debug mode

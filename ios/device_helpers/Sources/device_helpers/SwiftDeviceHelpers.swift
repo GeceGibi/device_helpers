@@ -139,11 +139,6 @@ private enum TrackingStatus: Int {
 @objc(DeviceHelpers)
 public class SwiftDeviceHelpers: NSObject, FlutterPlugin {
     
-    // MARK: - Properties
-    
-    /** Flag indicating whether badge updates are supported */
-    private var isBadgeSupported = false
-    
     // MARK: - Plugin Registration
     
     /**
@@ -159,7 +154,6 @@ public class SwiftDeviceHelpers: NSObject, FlutterPlugin {
         )
         let instance = SwiftDeviceHelpers()
         registrar.addMethodCallDelegate(instance, channel: channel)
-        registrar.addApplicationDelegate(instance)
     }
     
     // MARK: - Method Channel Handler
@@ -200,18 +194,6 @@ public class SwiftDeviceHelpers: NSObject, FlutterPlugin {
             result(FlutterMethodNotImplemented)
         }
     }
-    
-    // MARK: - Application Delegate
-    
-    /**
-     * Called when the application becomes active
-     * Can be used for additional operations when app becomes active
-     * 
-     * @param application The UIApplication instance
-     */
-    public func applicationDidBecomeActive(_ application: UIApplication) {
-        // Additional operations can be added here if needed
-    }
 }
 
 // MARK: - Settings Management
@@ -228,15 +210,9 @@ private extension SwiftDeviceHelpers {
      */
     func openAppSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else {
-            print("Error: Could not create settings URL")
             return
         }
-        
-        UIApplication.shared.open(url) { success in
-            if !success {
-                print("Error: Failed to open app settings")
-            }
-        }
+        UIApplication.shared.open(url)
     }
     
     /**
@@ -246,15 +222,9 @@ private extension SwiftDeviceHelpers {
     func openAppNotificationSettings() {
         if #available(iOS 16.0, *) {
             guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else {
-                print("Error: Could not create notification settings URL")
                 return
             }
-            
-            UIApplication.shared.open(url) { success in
-                if !success {
-                    print("Error: Failed to open notification settings")
-                }
-            }
+            UIApplication.shared.open(url)
         } else {
             openAppSettings()
         }
@@ -292,12 +262,11 @@ private extension SwiftDeviceHelpers {
     var deviceModel: String {
         var utsnameInstance = utsname()
         let result = uname(&utsnameInstance)
-        
+
         guard result == 0 else {
-            print("Error: Failed to get device model, uname returned: \(result)")
             return "Unknown"
         }
-        
+
         return withUnsafePointer(to: &utsnameInstance.machine) { pointer in
             pointer.withMemoryRebound(to: CChar.self, capacity: 1) { charPointer in
                 String(validatingUTF8: charPointer) ?? "Unknown"
@@ -361,66 +330,66 @@ private extension SwiftDeviceHelpers {
      */
     func handleBadgeUpdate(call: FlutterMethodCall, result: @escaping FlutterResult) {
         guard let badge = call.arguments as? Int else {
-            result(FlutterError(code: "INVALID_ARGUMENT", 
-                              message: "Badge must be an integer", 
+            result(FlutterError(code: "INVALID_ARGUMENT",
+                              message: "Badge must be an integer",
                               details: nil))
             return
         }
         
-        // Validate badge count range
         guard badge >= 0 else {
-            result(FlutterError(code: "INVALID_ARGUMENT", 
-                              message: "Badge count must be non-negative", 
+            result(FlutterError(code: "INVALID_ARGUMENT",
+                              message: "Badge count must be non-negative",
                               details: nil))
             return
         }
         
-        do {
-            try updateBadge(badge: badge)
-            result(nil)
-        } catch {
-            result(FlutterError(code: "BADGE_UPDATE_FAILED", 
-                              message: "Failed to update badge: \(error.localizedDescription)", 
-                              details: nil))
-        }
+        updateBadge(badge: badge, result: result)
     }
     
     /**
      * Requests badge update permission
      * Asks user for permission to update app badge count
-     * 
+     *
      * @param result Flutter result callback
      */
     func updateBadgeRequest(result: @escaping FlutterResult) {
-        UNUserNotificationCenter.current().requestAuthorization(options: .badge) { [weak self] granted, error in
+        UNUserNotificationCenter.current().requestAuthorization(options: .badge) { granted, error in
             DispatchQueue.main.async {
-                self?.isBadgeSupported = error == nil
-                result(granted)
+                result(error == nil && granted)
             }
         }
     }
     
     /**
-     * Updates the app badge count
-     * Sets the application icon badge number
-     * 
-     * @param badge The badge count to set
-     * @throws Error if badge update fails
+     * Updates the app badge count using the current notification settings.
+     * Uses `setBadgeCount` on iOS 16+ (`applicationIconBadgeNumber` is
+     * deprecated from iOS 17).
      */
-    func updateBadge(badge: Int) throws {
-        guard isBadgeSupported else {
-            throw NSError(domain: "DeviceHelpers", 
-                         code: 1001, 
-                         userInfo: [NSLocalizedDescriptionKey: "Badge updates not supported"])
-        }
-        
-        // Ensure we're on the main thread for UI updates
-        if !Thread.isMainThread {
-            DispatchQueue.main.sync {
-                UIApplication.shared.applicationIconBadgeNumber = badge
+    func updateBadge(badge: Int, result: @escaping FlutterResult) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            DispatchQueue.main.async {
+                guard settings.badgeSetting == .enabled else {
+                    result(FlutterError(code: "BADGE_UPDATE_FAILED",
+                                      message: "Badge updates not authorized",
+                                      details: nil))
+                    return
+                }
+
+                if #available(iOS 16.0, *) {
+                    UNUserNotificationCenter.current().setBadgeCount(badge) { error in
+                        if let error {
+                            result(FlutterError(code: "BADGE_UPDATE_FAILED",
+                                              message: "Failed to update badge: \(error.localizedDescription)",
+                                              details: nil))
+                        } else {
+                            result(nil)
+                        }
+                    }
+                } else {
+                    UIApplication.shared.applicationIconBadgeNumber = badge
+                    result(nil)
+                }
             }
-        } else {
-            UIApplication.shared.applicationIconBadgeNumber = badge
         }
     }
 }
@@ -587,22 +556,10 @@ private extension SwiftDeviceHelpers{
             }
         }
 
-        // 2. Check for jailbreak URL schemes
-        let jailbreakURLSchemes = [
-            "cydia://package/com.example.package",
-            "cydia://",
-            "sileo://",
-            "zbra://"
-        ]
-        
-        for scheme in jailbreakURLSchemes {
-            if let url = URL(string: scheme) {
-                if UIApplication.shared.canOpenURL(url) {
-                    jailbreakDetected = true
-                    break
-                }
-            }
-        }
+        // URL-scheme probes (cydia://, sileo://, …) are intentionally
+        // omitted: they require LSApplicationQueriesSchemes entries that
+        // App Review treats as jailbreak tooling, and without those
+        // entries canOpenURL is always false.
 
         // 3. Check for injected dynamic libraries (with proper memory management)
         let imageCount = _dyld_image_count()
@@ -680,38 +637,25 @@ private extension SwiftDeviceHelpers{
      * @return true if app is in debug mode, false otherwise
      */
     func isDebugMode() -> Bool {
-        // Check 1: If running in emulator, it's debug mode
-        if isEmulator {
-            return true
-        }
-        
-        // Check 2: Compile-time flags
-        #if targetEnvironment(simulator) || DEBUG
+        #if DEBUG
         return true
         #endif
-        
-        // Check 3: Debugger attached
+
         if isDebuggerAttached() {
             return true
         }
-        
-        // Check 4: App Store receipt check (most reliable)
+
         if let receiptUrl = Bundle.main.appStoreReceiptURL {
             let receiptPath = receiptUrl.path
-            if !FileManager.default.fileExists(atPath: receiptPath) {
-                return true
-            }
-            // Check if receipt is a sandbox receipt (indicates development)
             if receiptPath.contains("sandboxReceipt") {
                 return true
             }
         }
-        
-        // Check 5: Development provisioning profile
+
         if Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil {
             return true
         }
-        
+
         return false
     }
     

@@ -3,26 +3,19 @@ import 'package:device_helpers/models.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:web/web.dart' as web;
 
-/// A web implementation of the DeviceHelpersPlatform of the DeviceHelpers plugin.
-class DeviceHelpers extends FlutterHelpersPlatform {
-  /// Constructs a DeviceHelpersWeb
-  DeviceHelpers();
+/// A web implementation of [FlutterHelpersPlatform].
+class DeviceHelpersWeb extends FlutterHelpersPlatform {
+  /// Constructs a [DeviceHelpersWeb].
+  DeviceHelpersWeb();
 
   /// Registers the web implementation with the plugin registrar.
   static void registerWith(Registrar registrar) {
-    FlutterHelpersPlatform.instance = DeviceHelpers();
+    FlutterHelpersPlatform.instance = DeviceHelpersWeb();
   }
 
-  /// Cached navigator reference
   static final web.Navigator _navigator = web.window.navigator;
-  
-  /// Cached user agent (lowercase)
   static final String _userAgentLower = _navigator.userAgent.toLowerCase();
-  
-  /// Cached user agent (original)
   static final String _userAgent = _navigator.userAgent;
-  
-  /// Cached platform
   static final String _platform = _navigator.platform.toLowerCase();
 
   /// Detects the operating system from the cached user agent / platform.
@@ -31,7 +24,8 @@ class DeviceHelpers extends FlutterHelpersPlatform {
       return 'android';
     }
     if (_userAgentLower.contains('iphone') ||
-        _userAgentLower.contains('ipad')) {
+        _userAgentLower.contains('ipad') ||
+        _isIpadOsDesktopUa()) {
       return 'ios';
     }
     if (_platform.contains('mac')) {
@@ -51,6 +45,9 @@ class DeviceHelpers extends FlutterHelpersPlatform {
     if (_userAgentLower.contains('edg/')) {
       return 'Edge';
     }
+    if (_userAgentLower.contains('opera') || _userAgentLower.contains('opr/')) {
+      return 'Opera';
+    }
     if (_userAgentLower.contains('chrome')) {
       return 'Chrome';
     }
@@ -60,16 +57,12 @@ class DeviceHelpers extends FlutterHelpersPlatform {
     if (_userAgentLower.contains('firefox')) {
       return 'Firefox';
     }
-    if (_userAgentLower.contains('opera') ||
-        _userAgentLower.contains('opr/')) {
-      return 'Opera';
-    }
     return 'Unknown';
   }
 
   /// Checks if the current device is a tablet.
   bool _isTablet() {
-    if (_userAgentLower.contains('ipad')) {
+    if (_userAgentLower.contains('ipad') || _isIpadOsDesktopUa()) {
       return true;
     }
     if (_userAgentLower.contains('android') &&
@@ -79,6 +72,11 @@ class DeviceHelpers extends FlutterHelpersPlatform {
 
     final width = web.window.screen.width;
     return width >= 768 && width < 1024;
+  }
+
+  /// iPadOS 13+ Safari reports as Macintosh with touch.
+  bool _isIpadOsDesktopUa() {
+    return _platform.contains('mac') && _navigator.maxTouchPoints > 1;
   }
 
   /// Detects the device manufacturer from the cached user agent.
@@ -100,6 +98,7 @@ class DeviceHelpers extends FlutterHelpersPlatform {
 
     if (_userAgentLower.contains('iphone') ||
         _userAgentLower.contains('ipad') ||
+        _isIpadOsDesktopUa() ||
         _userAgentLower.contains('mac')) {
       return 'Apple';
     }
@@ -171,20 +170,16 @@ class DeviceHelpers extends FlutterHelpersPlatform {
   Future<DeviceInfo> getInfo() async {
     final nav = web.window.navigator;
     final os = _detectOS();
-    
+    final browser = _detectBrowser();
+
     return DeviceInfo(
-      // App information (limited on web)
       appName: nav.appName,
       appVersion: nav.appVersion,
       appBuild: 'web',
       appBundle: web.window.location.host,
-      
-      // Device information
       manufacturer: _detectManufacturer(),
-      brand: _detectBrowser(),
-      model: '${_detectBrowser()} on ${os.toUpperCase()}',
-
-      // OS information
+      brand: browser,
+      model: '$browser on ${os.toUpperCase()}',
       os: os,
       osVersion: _getOSVersion(),
       sdkVersion: nav.userAgent,
