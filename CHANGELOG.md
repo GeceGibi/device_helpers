@@ -1,3 +1,18 @@
+## 2.0.1
+
+### Changed
+- Android plugin Gradle is Kotlin DSL (`build.gradle.kts`), matching the Flutter 3.47 plugin template. The plugin-level Gradle 8.3 wrapper is removed. The example app keeps Gradle 9.3.1.
+- Example iOS scene delegate is `$(PRODUCT_MODULE_NAME).SceneDelegate`.
+- CocoaPods spec version matches the package version.
+- `very_good_analysis` 11.
+
+### Added
+- Example `integration_test` that calls `DeviceHelpers.getInfo()`.
+
+## 2.0.0
+
+- Version bump only. No API change from 1.8.0.
+
 ## 1.8.0
 
 ### Fixed

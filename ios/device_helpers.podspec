@@ -3,7 +3,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'device_helpers'
-  s.version          = '1.8.0'
+  s.version          = '2.0.1'
   s.summary          = 'Flutter device information and utilities'
   s.description      = <<-DESC
   Cross-platform device helpers for Flutter apps.
