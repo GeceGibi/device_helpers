@@ -6,6 +6,9 @@ void main() {
     final info = DeviceInfo.fromJson(const {});
 
     expect(info.manufacturer, isEmpty);
+    expect(info.isGms, isFalse);
+    // Explicitly verify backward-compatibility for deprecated getter.
+    // ignore: deprecated_member_use_from_same_package
     expect(info.isGMS, isFalse);
     expect(info.isHookDetected, isFalse);
   });

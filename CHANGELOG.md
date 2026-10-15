@@ -1,3 +1,17 @@
+## 2.1.0
+
+### Changed
+- Standardized all `DeviceInfo` model properties, Kotlin map keys, and Swift dictionary keys to strict camelCase (`isMiui`, `isGms`, `isHms`, `isHmos`, `isTv`). Deprecated getters are preserved for backward compatibility.
+- Adopted Dart 3.13+ constructor declaration syntax across the codebase (`new()`, `const new _()`, `factory()`).
+- Updated Android and iOS root/jailbreak detection:
+  - iOS: added rootless jailbreak paths (`/var/jb/basebin`, `/var/jb/usr/lib/ellekit`), POSIX `stat()` system check to prevent Objective-C swizzling bypasses, and ElleKit dynamic library detection.
+  - Android: added `/su/bin/su`, `/data/local/tmp/su`, `/system/xbin/daemonsu` paths, fallback execution for `which su`, and `zygisk`/`kernelsu` signatures to hook inspection.
+- Enhanced emulator detection with modern Android Studio / Google API signatures (`sdk_gphone`, `cuttlefish`, `goldfish`).
+
+### Added
+- Added `updateBadge` and `requestBadgeUpdate` convenience aliases on `DeviceHelpers`.
+- Added `DeviceHelpersPlatform` typedef on the platform interface.
+
 ## 2.0.1
 
 ### Changed

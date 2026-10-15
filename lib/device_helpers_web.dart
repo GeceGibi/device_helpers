@@ -6,7 +6,7 @@ import 'package:web/web.dart' as web;
 /// A web implementation of [FlutterHelpersPlatform].
 class DeviceHelpersWeb extends FlutterHelpersPlatform {
   /// Constructs a [DeviceHelpersWeb].
-  DeviceHelpersWeb();
+  new();
 
   /// Registers the web implementation with the plugin registrar.
   static void registerWith(Registrar registrar) {
@@ -19,7 +19,7 @@ class DeviceHelpersWeb extends FlutterHelpersPlatform {
   static final String _platform = _navigator.platform.toLowerCase();
 
   /// Detects the operating system from the cached user agent / platform.
-  String _detectOS() {
+  String _detectOs() {
     if (_userAgentLower.contains('android')) {
       return 'android';
     }
@@ -107,7 +107,7 @@ class DeviceHelpersWeb extends FlutterHelpersPlatform {
   }
 
   /// Extracts the OS version from the cached user agent.
-  String _getOSVersion() {
+  String _getOsVersion() {
     final patterns = {
       r'OS (\d+)_(\d+)': (Match m) => '${m.group(1)}.${m.group(2)}',
       r'Android (\d+\.?\d*)': (Match m) => m.group(1) ?? '',
@@ -169,7 +169,7 @@ class DeviceHelpersWeb extends FlutterHelpersPlatform {
   @override
   Future<DeviceInfo> getInfo() async {
     final nav = web.window.navigator;
-    final os = _detectOS();
+    final os = _detectOs();
     final browser = _detectBrowser();
 
     return DeviceInfo(
@@ -181,7 +181,7 @@ class DeviceHelpersWeb extends FlutterHelpersPlatform {
       brand: browser,
       model: '$browser on ${os.toUpperCase()}',
       os: os,
-      osVersion: _getOSVersion(),
+      osVersion: _getOsVersion(),
       sdkVersion: nav.userAgent,
       isTablet: _isTablet(),
       isDebugMode: _isDebugMode(),

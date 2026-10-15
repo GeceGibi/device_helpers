@@ -88,11 +88,11 @@ private struct DeviceInfo {
             "brand": brand,
             "model": model,
             "isEmulator": isEmulator,
-            "isMIUI": isMiui,
-            "isGMS": isGms,
-            "isHMS": isHms,
-            "isHMOS": isHmos,
-            "isTV": isTv,
+            "isMiui": isMiui,
+            "isGms": isGms,
+            "isHms": isHms,
+            "isHmos": isHmos,
+            "isTv": isTv,
             "isDeveloperModeEnabled": isDeveloperModeEnabled,
             "isRooted": isRooted,
             "isDebugMode": isDebugMode,
@@ -512,7 +512,9 @@ private extension SwiftDeviceHelpers{
             
             // Rootless jailbreak paths (iOS 15+)
             "/var/jb/",
+            "/var/jb/basebin",
             "/var/jb/usr/bin/apt",
+            "/var/jb/usr/lib/ellekit",
             "/var/jb/Library/MobileSubstrate/",
             
             // Package managers
@@ -550,7 +552,7 @@ private extension SwiftDeviceHelpers{
         ]
         
         for path in jailbreakPaths {
-            if FileManager.default.fileExists(atPath: path) {
+            if FileManager.default.fileExists(atPath: path) || checkPathStat(path) {
                 jailbreakDetected = true
                 break
             }
@@ -565,10 +567,11 @@ private extension SwiftDeviceHelpers{
         let imageCount = _dyld_image_count()
         for i in 0..<imageCount {
             if let name = _dyld_get_image_name(i) {
-                let path = String(cString: name)
-                if path.contains("MobileSubstrate") || 
-                   path.contains("SubstrateLoader") ||
-                   path.contains("substitute") {
+                let path = String(cString: name).lowercased()
+                if path.contains("mobilesubstrate") || 
+                   path.contains("substrateloader") ||
+                   path.contains("substitute") ||
+                   path.contains("ellekit") {
                     jailbreakDetected = true
                     break
                 }
@@ -628,6 +631,15 @@ private extension SwiftDeviceHelpers{
         }
 
         return true
+    }
+    
+    /**
+     * Checks path presence using low-level Darwin stat() to bypass
+     * Objective-C NSFileManager method swizzling hooks.
+     */
+    private func checkPathStat(_ path: String) -> Bool {
+        var statInfo = stat()
+        return stat((path as NSString).utf8String, &statInfo) == 0
     }
     
     /**
@@ -848,7 +860,9 @@ private extension SwiftDeviceHelpers{
             "mobilesubstrate",
             "substrateloader",
             "libsubstitute",
-            "tweakinject"
+            "tweakinject",
+            "ellekit",
+            "libellekit"
         ]
 
         let imageCount = _dyld_image_count()

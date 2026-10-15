@@ -139,11 +139,11 @@ class _DeviceHelpersPageState extends State<DeviceHelpersPage> {
       'Bundle': info.appBundle,
       'Emulator': '${info.isEmulator}',
       'Tablet': '${info.isTablet}',
-      'TV': '${info.isTV}',
-      'MIUI': '${info.isMIUI}',
-      'GMS': '${info.isGMS}',
-      'HMS': '${info.isHMS}',
-      'HarmonyOS': '${info.isHMOS}',
+      'TV': '${info.isTv}',
+      'MIUI': '${info.isMiui}',
+      'GMS': '${info.isGms}',
+      'HMS': '${info.isHms}',
+      'HarmonyOS': '${info.isHmos}',
       'Developer mode': '${info.isDeveloperModeEnabled}',
       'Rooted': '${info.isRooted}',
       'Debug': '${info.isDebugMode}',
@@ -173,9 +173,9 @@ class _DeviceHelpersPageState extends State<DeviceHelpersPage> {
             ),
             FilledButton.tonal(
               onPressed: () => _run('Badge', () async {
-                final granted = await DeviceHelpers.updateBadgeRequest();
+                final granted = await DeviceHelpers.requestBadgeUpdate();
                 if (granted) {
-                  await DeviceHelpers.badgeUpdate(1);
+                  await DeviceHelpers.updateBadge(1);
                 }
               }),
               child: const Text('Badge +1'),

@@ -87,12 +87,12 @@ class DeviceInfo(private val context: Context) {
             "manufacturer" to Build.MANUFACTURER,
             "brand" to Build.BRAND,
             "model" to Build.MODEL,
-            "isMIUI" to isMIUI(),
+            "isMiui" to isMiui(),
             "isTablet" to isTablet(),
-            "isGMS" to isGMSAvailable(),
-            "isHMS" to isHMSAvailable(),
-            "isHMOS" to isHMOS(),
-            "isTV" to isTV(),
+            "isGms" to isGmsAvailable(),
+            "isHms" to isHmsAvailable(),
+            "isHmos" to isHmos(),
+            "isTv" to isTv(),
             "isEmulator" to checkEmulator.isEmulator(),
             "isDeveloperModeEnabled" to isDeveloperModeEnabled(),
             "isRooted" to isRooted(),
@@ -131,7 +131,7 @@ class DeviceInfo(private val context: Context) {
             } catch (e: Exception) { false }
             
             // MIUI specific: Check via system property
-            val miuiDevEnabled = if (isMIUI()) {
+            val miuiDevEnabled = if (isMiui()) {
                 !TextUtils.isEmpty(SystemProperties.get("persist.sys.development_options"))
             } else false
             
@@ -168,21 +168,33 @@ class DeviceInfo(private val context: Context) {
             "/data/local/bin/su",
             "/system/sd/xbin/su",
             "/system/bin/failsafe/su",
-            "/data/local/su"
+            "/data/local/su",
+            "/su/bin/su",
+            "/data/local/tmp/su",
+            "/system/xbin/daemonsu"
         )
         for (path in paths) {
             if (File(path).exists()) return true
         }
 
-        var process: Process? = null
-        try {
-            process = Runtime.getRuntime().exec(arrayOf("/system/xbin/which", "su"))
-            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                if (reader.readLine() != null) return true
+        val whichCommands = listOf(
+            arrayOf("which", "su"),
+            arrayOf("/system/bin/which", "su"),
+            arrayOf("/system/xbin/which", "su")
+        )
+
+        for (cmd in whichCommands) {
+            var process: Process? = null
+            try {
+                process = Runtime.getRuntime().exec(cmd)
+                val hasOutput = BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                    reader.readLine() != null
+                }
+                if (hasOutput) return true
+            } catch (_: Exception) {
+            } finally {
+                process?.destroy()
             }
-        } catch (_: Exception) {
-        } finally {
-            process?.destroy()
         }
 
         return false
@@ -194,7 +206,7 @@ class DeviceInfo(private val context: Context) {
      * 
      * @return true if device is running MIUI, false otherwise
      */
-    private fun isMIUI(): Boolean =
+    private fun isMiui(): Boolean =
         !TextUtils.isEmpty(SystemProperties.get("ro.miui.ui.version.name"))
 
     /**
@@ -203,7 +215,7 @@ class DeviceInfo(private val context: Context) {
      * 
      * @return true if device is running HarmonyOS, false otherwise
      */
-    fun isHMOS(): Boolean = try {
+    fun isHmos(): Boolean = try {
         Class.forName("ohos.app.Application")
         true
     } catch (e: Exception) {
@@ -216,7 +228,7 @@ class DeviceInfo(private val context: Context) {
      * 
      * @return true if device is a TV, false otherwise
      */
-    private fun isTV(): Boolean = packageManager.run {
+    private fun isTv(): Boolean = packageManager.run {
         hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
                 hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
@@ -239,7 +251,7 @@ class DeviceInfo(private val context: Context) {
      * 
      * @return true if GMS is available and functional, false otherwise
      */
-    private fun isGMSAvailable(): Boolean {
+    private fun isGmsAvailable(): Boolean {
         // Method 1: Try GoogleApiAvailability via reflection (preferred)
         try {
             val googleApiAvailability = Class.forName("com.google.android.gms.common.GoogleApiAvailability")
@@ -283,7 +295,7 @@ class DeviceInfo(private val context: Context) {
      * 
      * @return true if HMS is available and functional, false otherwise
      */
-    private fun isHMSAvailable(): Boolean {
+    private fun isHmsAvailable(): Boolean {
         // Method 1: Try HuaweiApiAvailability via reflection (preferred)
         try {
             val huaweiApiAvailability = Class.forName("com.huawei.hms.api.HuaweiApiAvailability")
@@ -565,7 +577,9 @@ class DeviceInfo(private val context: Context) {
             "libcycript",
             "frida-agent",
             "frida-gadget",
-            "libfrida"
+            "libfrida",
+            "zygisk",
+            "kernelsu"
         )
         return mapsContainsAny(signatures)
     }

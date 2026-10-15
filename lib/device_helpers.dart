@@ -6,7 +6,7 @@ export 'package:device_helpers/models.dart';
 /// A Flutter plugin for device information and utilities.
 class DeviceHelpers {
   /// Private constructor to prevent instantiation.
-  const DeviceHelpers._();
+  const new _();
 
   /// Gets device information including manufacturer, model, OS version, etc.
   static Future<DeviceInfo> getInfo() {
@@ -24,9 +24,15 @@ class DeviceHelpers {
   }
 
   /// Updates the app badge count.
+  static Future<void> updateBadge(int value) => badgeUpdate(value);
+
+  /// Updates the app badge count.
   static Future<void> badgeUpdate(int value) {
     return FlutterHelpersPlatform.instance.badgeUpdate(value);
   }
+
+  /// Requests permission to update badge count.
+  static Future<bool> requestBadgeUpdate() => updateBadgeRequest();
 
   /// Requests permission to update badge count.
   static Future<bool> updateBadgeRequest() {

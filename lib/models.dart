@@ -8,7 +8,7 @@ part 'models.freezed.dart';
 abstract class DeviceInfo with _$DeviceInfo {
   /// Creates a new DeviceInfo instance with device information
   /// All parameters have default values for optional usage
-  factory DeviceInfo({
+  factory({
     /// Device manufacturer (Apple, Samsung, etc.)
     @Default('') String manufacturer,
 
@@ -49,19 +49,19 @@ abstract class DeviceInfo with _$DeviceInfo {
     @Default(false) bool isTablet,
 
     /// True if device has MIUI (Xiaomi)
-    @Default(false) bool isMIUI,
+    @Default(false) bool isMiui,
 
     /// True if Google Mobile Services available
-    @Default(false) bool isGMS,
+    @Default(false) bool isGms,
 
     /// True if Huawei Mobile Services available
-    @Default(false) bool isHMS,
+    @Default(false) bool isHms,
 
     /// True if device runs HarmonyOS
-    @Default(false) bool isHMOS,
+    @Default(false) bool isHmos,
 
     /// True if device is TV
-    @Default(false) bool isTV,
+    @Default(false) bool isTv,
 
     /// True if developer mode enabled
     @Default(false) bool isDeveloperModeEnabled,
@@ -82,15 +82,37 @@ abstract class DeviceInfo with _$DeviceInfo {
     @Default(false) bool isHookDetected,
   }) = _DeviceInfo;
 
+  const new _();
+
   /// Creates DeviceInfo from JSON
-  factory DeviceInfo.fromJson(Map<String, Object?> json) =>
+  factory fromJson(Map<String, Object?> json) =>
       _$DeviceInfoFromJson(json);
+
+  /// Deprecated: Use [isMiui] instead.
+  @Deprecated('Use isMiui instead')
+  bool get isMIUI => isMiui;
+
+  /// Deprecated: Use [isGms] instead.
+  @Deprecated('Use isGms instead')
+  bool get isGMS => isGms;
+
+  /// Deprecated: Use [isHms] instead.
+  @Deprecated('Use isHms instead')
+  bool get isHMS => isHms;
+
+  /// Deprecated: Use [isHmos] instead.
+  @Deprecated('Use isHmos instead')
+  bool get isHMOS => isHmos;
+
+  /// Deprecated: Use [isTv] instead.
+  @Deprecated('Use isTv instead')
+  bool get isTV => isTv;
 }
 
 /// Exception thrown when a device helpers platform call fails.
 class DeviceInfoException implements Exception {
   /// Creates an exception describing [cause].
-  const DeviceInfoException(this.cause);
+  const new(this.cause);
 
   /// Human-readable failure reason.
   final String cause;

@@ -23,7 +23,7 @@ void main() {
             'os': 'android',
             'osVersion': '16',
             'sdkVersion': '36',
-            'isGMS': true,
+            'isGms': true,
           };
         });
 
@@ -32,8 +32,8 @@ void main() {
     expect(info.os, 'android');
     expect(info.osVersion, '16');
     expect(info.sdkVersion, '36');
-    expect(info.isGMS, isTrue);
-    expect(info.isHMS, isFalse);
+    expect(info.isGms, isTrue);
+    expect(info.isHms, isFalse);
   });
 
   test('getInfo throws when payload is null', () async {
@@ -65,7 +65,7 @@ void main() {
     Future<TrackingRequestStatus> statusFor(int code) async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (_) async => code);
-      return platform.requestTrackingAuthorization();
+      return await platform.requestTrackingAuthorization();
     }
 
     expect(await statusFor(0), TrackingRequestStatus.notDetermined);

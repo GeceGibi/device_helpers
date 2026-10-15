@@ -3,9 +3,12 @@ import 'package:device_helpers/models.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 /// Platform interface for device helpers functionality.
+typedef DeviceHelpersPlatform = FlutterHelpersPlatform;
+
+/// Platform interface for device helpers functionality.
 abstract class FlutterHelpersPlatform extends PlatformInterface {
   /// Constructs a [FlutterHelpersPlatform].
-  FlutterHelpersPlatform() : super(token: _token);
+  new() : super(token: _token);
 
   /// Token used to verify platform implementations.
   static final Object _token = Object();
@@ -35,16 +38,12 @@ abstract class FlutterHelpersPlatform extends PlatformInterface {
 
   /// Requests permission to update badge count.
   Future<bool> badgeUpdateRequest() {
-    throw UnimplementedError(
-      'badgeUpdateRequest() has not been implemented.',
-    );
+    throw UnimplementedError('badgeUpdateRequest() has not been implemented.');
   }
 
   /// Gets the IDFA (Identifier for Advertisers) if available.
   Future<String?> getIdfa() {
-    throw UnimplementedError(
-      'getIdfa() has not been implemented.',
-    );
+    throw UnimplementedError('getIdfa() has not been implemented.');
   }
 
   /// Requests tracking authorization for IDFA.
@@ -56,9 +55,7 @@ abstract class FlutterHelpersPlatform extends PlatformInterface {
 
   /// Opens the app settings page.
   Future<void> openAppSettings() {
-    throw UnimplementedError(
-      'openAppSettings() has not been implemented.',
-    );
+    throw UnimplementedError('openAppSettings() has not been implemented.');
   }
 
   /// Opens the app notification settings page.
@@ -70,8 +67,6 @@ abstract class FlutterHelpersPlatform extends PlatformInterface {
 
   /// Gets device information.
   Future<DeviceInfo> getInfo() {
-    throw UnimplementedError(
-      'getInfo() has not been implemented.',
-    );
+    throw UnimplementedError('getInfo() has not been implemented.');
   }
 }

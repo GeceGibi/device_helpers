@@ -66,9 +66,13 @@ void main() {
     );
     expect(await DeviceHelpers.getIdfa(), 'idfa-test');
     expect(await DeviceHelpers.updateBadgeRequest(), isTrue);
+    expect(await DeviceHelpers.requestBadgeUpdate(), isTrue);
 
     await DeviceHelpers.badgeUpdate(7);
     expect(fake.lastBadge, 7);
+
+    await DeviceHelpers.updateBadge(9);
+    expect(fake.lastBadge, 9);
 
     await DeviceHelpers.openAppSettings();
     await DeviceHelpers.openAppNotificationSettings();
