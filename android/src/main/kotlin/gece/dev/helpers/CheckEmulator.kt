@@ -29,27 +29,27 @@ class CheckEmulator {
 
         /** x86 emulator specific files */
         private val X86_FILES = listOf(
-            "ueventd.android_x86.rc",
-            "x86.prop",
-            "ueventd.ttVM_x86.rc",
-            "init.ttVM_x86.rc",
-            "fstab.ttVM_x86",
-            "fstab.vbox86",
-            "init.vbox86.rc",
-            "ueventd.vbox86.rc"
+            "/ueventd.android_x86.rc",
+            "/x86.prop",
+            "/ueventd.ttVM_x86.rc",
+            "/init.ttVM_x86.rc",
+            "/fstab.ttVM_x86",
+            "/fstab.vbox86",
+            "/init.vbox86.rc",
+            "/ueventd.vbox86.rc"
         )
 
         /** Andy emulator specific files */
         private val ANDY_FILES = listOf(
-            "fstab.andy", 
-            "ueventd.andy.rc"
+            "/fstab.andy",
+            "/ueventd.andy.rc"
         )
 
         /** Nox emulator specific files */
         private val NOX_FILES = listOf(
-            "fstab.nox", 
-            "init.nox.rc", 
-            "ueventd.nox.rc"
+            "/fstab.nox",
+            "/init.nox.rc",
+            "/ueventd.nox.rc"
         )
     }
 
@@ -80,33 +80,32 @@ class CheckEmulator {
             Build.MODEL.contains("Emulator"),
             Build.MODEL.contains("Android SDK built for x86"),
             
-            // Genymotion specific indicators
+            // Genymotion & modern AVD indicators
             Build.MANUFACTURER.contains("Genymotion"),
             Build.MODEL.startsWith("sdk_"),
+            Build.PRODUCT.startsWith("sdk_gphone"),
             Build.DEVICE.startsWith("emulator"),
+            Build.DEVICE.startsWith("emu64"),
             
             // Generic device indicators
             Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"),
-            "google_sdk" == Build.PRODUCT,
+            Build.PRODUCT == "google_sdk",
             
             // Reference phone indicators (but exclude Xiaomi)
             "QC_Reference_Phone" == Build.BOARD && !Build.MANUFACTURER.equals("xiaomi", ignoreCase = true),
             
-            // Build host indicators
-            Build.HOST.startsWith("Build"),
-            Build.PRODUCT == "google_sdk",
-            
             // Hardware indicators
             Build.HARDWARE.contains("goldfish"),
             Build.HARDWARE.contains("ranchu"),
+            Build.HARDWARE.contains("cutf_cvm"),
             Build.PRODUCT.contains("vbox86p"),
             
-            // Nox emulator indicators
+            // BlueStacks / Nox / Droid4x indicators
+            Build.PRODUCT.lowercase().contains("bluestacks"),
+            Build.HARDWARE.lowercase().contains("bluestacks"),
             Build.PRODUCT.lowercase().contains("nox"),
             Build.BOARD.lowercase().contains("nox"),
             Build.HARDWARE.lowercase().contains("nox"),
-            
-            // Droid4x emulator indicators
             Build.MODEL.lowercase().contains("droid4x"),
             Build.HARDWARE == "vbox86"
         ).any { it }

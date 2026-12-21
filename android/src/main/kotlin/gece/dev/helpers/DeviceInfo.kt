@@ -130,9 +130,11 @@ class DeviceInfo(private val context: Context) {
                 ) != 0
             } catch (e: Exception) { false }
             
-            // MIUI specific: Check via system property
+            // MIUI specific: Check via system property ("1" / "true" only; MIUI
+            // retains "0" / "false" after the user disables developer options).
             val miuiDevEnabled = if (isMiui()) {
-                !TextUtils.isEmpty(SystemProperties.get("persist.sys.development_options"))
+                val prop = SystemProperties.get("persist.sys.development_options")?.trim()
+                prop == "1" || prop.equals("true", ignoreCase = true)
             } else false
             
             adbEnabled || devSettingsEnabled || devSettingsSecure || miuiDevEnabled
@@ -154,14 +156,25 @@ class DeviceInfo(private val context: Context) {
     private fun isRooted(): Boolean {
         if (rootBeer.isRooted) return true
 
-        // Check build tags for test-keys (indicates custom ROM)
+        // Check build tags for non-release keys (custom ROMs / userdebug builds)
         val buildTags = Build.TAGS
-        if (buildTags != null && buildTags.contains("test-keys")) return true
+        if (buildTags != null &&
+            (buildTags.contains("test-keys") || buildTags.contains("dev-keys"))
+        ) {
+            return true
+        }
 
-        // Check common root binary paths
+        // Read-only boot property: always "0" on CTS-certified retail devices,
+        // "1" on userdebug/eng ROMs and unlocked debuggable boot images.
+        if (SystemProperties.get("ro.debuggable") == "1") {
+            return true
+        }
+
+        // Check common root & root-manager binary paths
         val paths = arrayOf(
             "/system/app/Superuser.apk",
             "/sbin/su",
+            "/sbin/.magisk",
             "/system/bin/su",
             "/system/xbin/su",
             "/data/local/xbin/su",
@@ -171,7 +184,10 @@ class DeviceInfo(private val context: Context) {
             "/data/local/su",
             "/su/bin/su",
             "/data/local/tmp/su",
-            "/system/xbin/daemonsu"
+            "/system/xbin/daemonsu",
+            "/data/adb/magisk",
+            "/data/adb/ksu",
+            "/data/adb/ap"
         )
         for (path in paths) {
             if (File(path).exists()) return true

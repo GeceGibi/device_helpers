@@ -1,3 +1,10 @@
+## 2.1.1
+
+### Fixed
+- **Android emulator false positives & coverage** — removed OEM false-positive `Build.HOST.startsWith("Build")` check and duplicate `google_sdk` check, anchored emulator file paths to `/`, and added modern AVD (`sdk_gphone`, `emu64`, `cutf_cvm`) and BlueStacks signatures.
+- **Android root detection on API 34/35+** — added `dev-keys`, `ro.debuggable == "1"`, and Magisk/KernelSU/APatch path checks alongside `test-keys` and `RootBeer`.
+- **Android MIUI developer mode false positive** — `persist.sys.development_options` now checks strictly for `"1"` / `"true"` instead of non-empty string.
+
 ## 2.1.0
 
 ### Changed
