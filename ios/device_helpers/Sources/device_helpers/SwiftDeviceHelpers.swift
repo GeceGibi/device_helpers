@@ -578,59 +578,7 @@ private extension SwiftDeviceHelpers{
             }
         }
 
-        // 4. Check sandbox integrity (safer approach)
-        if !checkSandboxIntegrity() {
-            jailbreakDetected = true
-        }
-
         return jailbreakDetected
-    }
-    
-    /**
-     * Checks sandbox integrity using read-only inspection.
-     *
-     * The previous implementation attempted to write a probe file to
-     * `/private/jailbreak.txt` and treated a successful write as a
-     * compromised sandbox. That approach is intentionally removed:
-     *   - A failed write may leave a residual file on jailbroken
-     *     devices because the post-write cleanup runs only on success.
-     *   - The write probe trips heuristic anti-tamper scanners in
-     *     security review pipelines.
-     *
-     * Instead, this method inspects a list of system paths that are
-     * always present on a stock iOS install. On a normal device the
-     * sandbox returns the same attribute set as Apple ships; on a
-     * jailbroken device some of these paths are replaced by symbolic
-     * links pointing into the rootless prefix (e.g. `/var/jb/...`).
-     *
-     * @return true if the sandbox looks intact, false if a symlink
-     * substitution suggests jailbreak-style tampering.
-     */
-    private func checkSandboxIntegrity() -> Bool {
-        let restrictedPaths = [
-            "/Applications",
-            "/Library/Ringtones",
-            "/Library/Wallpaper",
-            "/usr/arm-apple-darwin9",
-            "/usr/include",
-            "/usr/libexec",
-            "/usr/share"
-        ]
-
-        for path in restrictedPaths {
-            do {
-                let attributes = try FileManager.default.attributesOfItem(atPath: path)
-                if attributes[.type] as? FileAttributeType == .typeSymbolicLink {
-                    return false
-                }
-            } catch {
-                // Expected: a sandboxed app cannot read attributes of
-                // most system directories; treat as benign and skip.
-                continue
-            }
-        }
-
-        return true
     }
     
     /**

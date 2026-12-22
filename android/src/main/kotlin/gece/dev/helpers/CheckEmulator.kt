@@ -91,9 +91,6 @@ class CheckEmulator {
             Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"),
             Build.PRODUCT == "google_sdk",
             
-            // Reference phone indicators (but exclude Xiaomi)
-            "QC_Reference_Phone" == Build.BOARD && !Build.MANUFACTURER.equals("xiaomi", ignoreCase = true),
-            
             // Hardware indicators
             Build.HARDWARE.contains("goldfish"),
             Build.HARDWARE.contains("ranchu"),
@@ -103,12 +100,25 @@ class CheckEmulator {
             // BlueStacks / Nox / Droid4x indicators
             Build.PRODUCT.lowercase().contains("bluestacks"),
             Build.HARDWARE.lowercase().contains("bluestacks"),
-            Build.PRODUCT.lowercase().contains("nox"),
-            Build.BOARD.lowercase().contains("nox"),
-            Build.HARDWARE.lowercase().contains("nox"),
+            isNoxIdentifier(Build.PRODUCT),
+            isNoxIdentifier(Build.BOARD),
+            isNoxIdentifier(Build.HARDWARE),
             Build.MODEL.lowercase().contains("droid4x"),
             Build.HARDWARE == "vbox86"
         ).any { it }
+    }
+
+    /**
+     * Matches NoxPlayer build identifiers without colliding with real device
+     * codenames that merely contain "nox" as a substring (e.g. equinox, knox).
+     */
+    private fun isNoxIdentifier(value: String?): Boolean {
+        val lower = value?.lowercase() ?: return false
+        return lower == "nox" ||
+            lower.startsWith("nox_") ||
+            lower.endsWith("_nox") ||
+            lower.contains("bignox") ||
+            lower.contains("ttvm")
     }
 
     /**

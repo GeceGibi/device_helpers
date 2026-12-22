@@ -12,9 +12,7 @@ import android.provider.Settings
 import android.text.TextUtils
 import com.scottyab.rootbeer.RootBeer
 import io.flutter.plugin.common.MethodChannel
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 
 /**
  * DeviceInfo - Device information provider for Android
@@ -45,6 +43,13 @@ class DeviceInfo(private val context: Context) {
      * first call to avoid repeated work on every device-info request.
      */
     private val hookDetectionResult: Boolean by lazy { detectHookingFrameworks() }
+
+    /**
+     * Collects comprehensive device information on the caller's thread.
+     * Prefer invoking from a background dispatcher (e.g. `Dispatchers.IO`)
+     * because root and filesystem probes perform I/O and IPC.
+     */
+    fun collectDeviceInfo(): Map<String, Any?> = buildDeviceInfo()
 
     /**
      * Retrieves comprehensive device information
@@ -144,31 +149,27 @@ class DeviceInfo(private val context: Context) {
     }
 
     /**
-     * Comprehensive root detection
-     * Uses multiple methods to detect if the device is rooted:
-     * - RootBeer library detection
-     * - Build tags check for test-keys
-     * - Common root binary paths
-     * - Runtime execution test
-     * 
-     * @return true if device is rooted, false otherwise
+     * High-confidence root detection designed to avoid OEM false positives.
+     *
+     * Intentionally skips noisy RootBeer heuristics (`checkForRWPaths`,
+     * `checkForDangerousProps`, `detectPotentiallyDangerousApps`, and
+     * standalone `test-keys`/`dev-keys` checks) that trigger on unrooted
+     * Xiaomi HyperOS / Android 15–16 and MediaTek ODM stock ROMs, and also
+     * avoids RootBeer's unclosed `getprop`/`mount` subprocess streams.
+     *
+     * @return true if high-confidence root artifacts are present, false otherwise
      */
     private fun isRooted(): Boolean {
-        if (rootBeer.isRooted) return true
-
-        // Check build tags for non-release keys (custom ROMs / userdebug builds)
-        val buildTags = Build.TAGS
-        if (buildTags != null &&
-            (buildTags.contains("test-keys") || buildTags.contains("dev-keys"))
-        ) {
-            return true
+        val rootBeerHit = try {
+            rootBeer.detectRootManagementApps() ||
+                rootBeer.checkForSuBinary() ||
+                rootBeer.checkForMagiskBinary() ||
+                rootBeer.checkForRootNative() ||
+                rootBeer.checkSuExists()
+        } catch (_: Exception) {
+            false
         }
-
-        // Read-only boot property: always "0" on CTS-certified retail devices,
-        // "1" on userdebug/eng ROMs and unlocked debuggable boot images.
-        if (SystemProperties.get("ro.debuggable") == "1") {
-            return true
-        }
+        if (rootBeerHit) return true
 
         // Check common root & root-manager binary paths
         val paths = arrayOf(
@@ -191,26 +192,6 @@ class DeviceInfo(private val context: Context) {
         )
         for (path in paths) {
             if (File(path).exists()) return true
-        }
-
-        val whichCommands = listOf(
-            arrayOf("which", "su"),
-            arrayOf("/system/bin/which", "su"),
-            arrayOf("/system/xbin/which", "su")
-        )
-
-        for (cmd in whichCommands) {
-            var process: Process? = null
-            try {
-                process = Runtime.getRuntime().exec(cmd)
-                val hasOutput = BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                    reader.readLine() != null
-                }
-                if (hasOutput) return true
-            } catch (_: Exception) {
-            } finally {
-                process?.destroy()
-            }
         }
 
         return false

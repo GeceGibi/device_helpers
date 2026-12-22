@@ -1,3 +1,11 @@
+## 2.1.2
+
+### Fixed
+- **Android Xiaomi HyperOS / OEM root false positives** — replaced blanket `RootBeer.isRooted` (`checkForRWPaths`, `checkForDangerousProps`, `detectPotentiallyDangerousApps`, and standalone `test-keys`/`dev-keys`/`ro.debuggable` checks) with high-confidence root signals (`detectRootManagementApps`, `checkForSuBinary`, `checkForMagiskBinary`, `checkForRootNative`, `checkSuExists`, and explicit `su`/Magisk/KernelSU/APatch paths).
+- **Android main-thread blocking on `getInfo`** — moved `DeviceInfo.collectDeviceInfo()` execution onto `Dispatchers.IO` and removed redundant `which su` subprocess calls.
+- **Android emulator false positives** — removed `QC_Reference_Phone` board check and tightened Nox identifier matching to avoid matching unrelated device codenames containing `"nox"`.
+- **iOS SSV jailbreak false positives** — removed legacy `checkSandboxIntegrity()` system-directory symlink probe while retaining `/var/jb`, jailbreak paths, and `dyld` injection checks.
+
 ## 2.1.1
 
 ### Fixed

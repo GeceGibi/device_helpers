@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 /**
@@ -79,7 +80,22 @@ class DeviceHelpers : FlutterPlugin, MethodCallHandler, ActivityAware {
             "appNotificationSettings" -> openAppNotificationSettings(result)
             "updateBadgeRequest" -> result.success(false)
             "badgeUpdate" -> updateBadge(call.arguments as? Int ?: 0, result)
-            "getInfo" -> device.info(result)
+            "getInfo" -> {
+                coroutineScope.launch {
+                    try {
+                        val deviceInfo = withContext(Dispatchers.IO) {
+                            device.collectDeviceInfo()
+                        }
+                        result.success(deviceInfo)
+                    } catch (error: Exception) {
+                        result.error(
+                            "DEVICE_INFO",
+                            "Cannot get device info: ${error.message}",
+                            error.stackTraceToString()
+                        )
+                    }
+                }
+            }
             else -> result.notImplemented()
         }
     }
